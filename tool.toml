@@ -1,0 +1,97 @@
+[package]
+name = "todo"
+namespace = "todo"
+version = "0.2.0"
+description = "Session-scoped evidence-gated todolist with dependencies, skills and executed checks."
+prompt = """
+### tools.todo
+Namespace: tools.todo
+Available tools: list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item
+
+Purpose:
+  Session-scoped, evidence-gated todolist with dependencies, skills and
+  executed checks, stored atomically at $AUTOMATA_SESSION_DIR/todo.json.
+
+When to use / when not to use:
+  Use to track multi-step work: add items with checks, start one ready item,
+  block with a reason and complete only after checks pass. Do not use for
+  durable docs or as a shell runner; checks run only in complete_item.
+
+How to use:
+  add_item(title, kind="implement", description="", skills=None,
+  depends_on=None, checks=None) returns an open item with id t<n>; kind is
+  a lowercase slug. checks accept command, optional kind ("command" or
+  "test"), description, expect_exit (0..255, default 0) and timeout_s
+  (default 10, max 20). depends_on takes existing ids and refuses cycles.
+  list_items() returns active, counts and items with ready and blocked_by;
+  show_item(item_id) returns one item. update_item(item_id, title=...,
+  kind=..., description=..., skills=..., depends_on=..., checks=...) needs
+  one field and refuses done or cancelled items. start_item(item_id) needs
+  open status, no other active item and dependencies done; it freezes kind,
+  depends_on and checks. block_item(item_id, reason) accepts open or active
+  and needs a non-empty reason; unblock_item(item_id) returns blocked to
+  open. complete_item(item_id, judgement="") runs all checks and refuses
+  while any fails, leaving the item active; with no checks it requires
+  judgement and records validated_by="model", else "checks".
+  cancel_item(item_id) keeps the record. Example: item =
+  tools.todo.add_item(title="Fix retry", kind="bug",
+  checks=[{"command": "pytest tests/test_retry.py", "timeout_s": 20}]);
+  tools.todo.start_item(item["id"]); tools.todo.complete_item(item["id"]).
+
+Good practices:
+- Write checks before start freezes them.
+- Read ready and blocked_by before starting.
+- Cancel and re-add to change frozen criteria.
+
+Bad practices:
+- Do not edit todo.json or bypass complete_item for checked items.
+- Do not start a second item; judgement is only for unchecked items.
+- Do not start a blocked item.
+
+Limits and refusals:
+  Requires AUTOMATA_SESSION_DIR; one active item max; states are open,
+  active, blocked, done, cancelled. Checks run with shell=True under a 25s
+  total budget; output keeps the last 2000 characters. Invalid ids, kinds,
+  checks, cycles, frozen edits, red checks and wrong states raise
+  ValueError."""
+
+[tools.list_items]
+entry = "todo:list_items"
+description = "List the session todolist with derived readiness, counts and the active item."
+
+[tools.show_item]
+entry = "todo:show_item"
+description = "Show one todo item with its description, checks, results and derived readiness."
+
+[tools.add_item]
+entry = "todo:add_item"
+description = "Add an open item with kind, description, skills, dependencies and evidence checks."
+
+[tools.update_item]
+entry = "todo:update_item"
+description = "Update an unstarted item's content; checks, kind and dependencies freeze at start."
+
+[tools.start_item]
+entry = "todo:start_item"
+description = "Start one ready item; refuses blocked dependencies or another active item."
+
+[tools.block_item]
+entry = "todo:block_item"
+description = "Block an open or active item with a reason, clearing it as the active item."
+
+[tools.unblock_item]
+entry = "todo:unblock_item"
+description = "Return a blocked item to open, preserving its checks, results and frozen state."
+
+[tools.complete_item]
+entry = "todo:complete_item"
+description = "Run the item's checks and complete it only when all pass; no checks needs a judgement."
+
+[tools.cancel_item]
+entry = "todo:cancel_item"
+description = "Cancel an open, active or blocked item, keeping the record and its evidence."
+
+[permissions]
+filesystem = ["read:.automata/sessions", "write:.automata/sessions"]
+network = false
+subprocess = true
