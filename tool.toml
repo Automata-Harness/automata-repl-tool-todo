@@ -4,8 +4,8 @@ namespace = "todo"
 version = "0.2.0"
 description = "Session-scoped evidence-gated todolist with dependencies, skills and executed checks."
 prompt = """
-### tools.todo
-Namespace: tools.todo
+### automata.todo
+Namespace: automata.todo
 Available tools: list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item
 
 Purpose:
@@ -34,9 +34,9 @@ How to use:
   while any fails, leaving the item active; with no checks it requires
   judgement and records validated_by="model", else "checks".
   cancel_item(item_id) keeps the record. Example: item =
-  tools.todo.add_item(title="Fix retry", kind="bug",
+  automata.todo.add_item(title="Fix retry", kind="bug",
   checks=[{"command": "pytest tests/test_retry.py", "timeout_s": 20}]);
-  tools.todo.start_item(item["id"]); tools.todo.complete_item(item["id"]).
+  automata.todo.start_item(item["id"]); automata.todo.complete_item(item["id"]).
 
 Good practices:
 - Write checks before start freezes them.

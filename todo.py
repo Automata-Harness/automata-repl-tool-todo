@@ -1,6 +1,6 @@
 """Session-scoped todolist REPL-Tool.
 
-The model drives it as ``tools.todo.*```. State is one versioned JSON file in
+The model drives it as ``automata.todo.*```. State is one versioned JSON file in
 ``$AUTOMATA_SESSION_DIR/todo.json``, written atomically by this package only.
 
 The rules that make the list trustworthy:
