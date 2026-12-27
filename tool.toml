@@ -1,0 +1,224 @@
+[package]
+name = "todo"
+namespace = "todo"
+version = "0.3.0"
+description = "Evidence-gated todolist: session items plus workspace plans, ADRs and parallel tasks."
+gitignore = [".automata/sessions"]
+prompt = """### automata.todo
+Namespace: automata.todo
+Available tools:
+- session: list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item
+- plan/ADR: plan_get, plan_set_meta, plan_render, adr_add, adr_update, adr_show, adr_query, adr_record_attestation, adr_record_user_decision, validate_plan, accept_plan, open_revision
+- tasks: add_task, update_task, list_tasks, show_task, block_task, unblock_task, cancel_task, schedule_plan
+- build: claim_task, record_evidence, complete_task, reopen_task, raise_replan, record_user_review
+
+Purpose:
+  Session todolist at $AUTOMATA_SESSION_DIR/todo.json, plus a workspace plan in
+  .automata/plans with one-decision ADRs, epics, small S tasks and evidence.
+  The plan tools also write $AUTOMATA_SESSION_DIR/plan.json for the panel.
+
+When to use:
+  Plan mode sets meta and git policy, drafts
+  ADRs (drivers, >=2 options, consequences, sources), attests them with rubric
+  D1..D8, records the owner's decision, drafts tasks and validates; the host
+  calls accept_plan. Build claims ready tasks in parallel, records evidence per
+  attempt/sha and completes only at integrated_sha, raising replans instead of
+  editing an accepted plan.
+
+How to use:
+  Session: add_item, start_item, complete_item; checks run only in
+  complete_item, and unchecked items need judgement.
+  Plan: plan_set_meta(goal, success_criteria, git=...); adr_add returns ADR-001;
+  adr_record_attestation(adr_id, base_hash, reviewer_session, findings, ranking,
+  rubric_scores) needs the current hash; adr_record_user_decision(adr_id,
+  chosen_option, decided_by, answer_ref). add_task takes title, kind,
+  description, scope, deliverable, evidence, adr_refs, parent, depends_on, size,
+  environment, criteria and scenarios; epic deps may target epics, subtask deps
+  stay in one epic. validate_plan returns coded diagnostics that accept_plan
+  requires clean; schedule_plan returns ready, conflicts and launch; claim_task
+  leases ready leaves up to max_parallel; record_evidence is append-only.
+
+Verification contract:
+  A verification task launches the real app through MCP tools, captures
+  screenshots and records a verdict. Its environment names launch,
+  render (offscreen, headless, virtual-display or foreground with a reason),
+  isolation (home, state_dir, network), a fixed seed and clock, and optional
+  mcp ({server, tools}); tools include an mcp:<server>/<tool> entry, and
+  scenarios carry name, seed, setup, steps (tool, args, expect, screenshot),
+  screenshots and teardown. Evidence needs a launching command or test, one
+  artifact and a verdict. With no harness MCP the task builds one that replays
+  to the same state and screenshot hashes.
+
+Other kinds:
+  implementation runs its own tests; observation and explorer need a report or
+  artifact; research cites source and accessed_at; benchmark and profiling need
+  criteria, scenarios and metric or profile evidence; user-review needs the
+  artifact and a verdict; an epic needs two S children and integration
+  evidence. ADR sources need an identifier and accessed_at; accepted ADRs are
+  immutable and superseded through links.
+
+Rules:
+- One decision per ADR; attest after edits; never invent a user decision.
+- Keep leaves S and free of open questions; validate before accept_plan and
+  schedule before claims.
+- Never edit plan JSON or todo.json, mutate an accepted plan (open_revision
+  first), claim an epic or a blocked task, or complete without integrated_sha
+  evidence.
+- Prefer offscreen rendering, isolated state, fixed seeds and replayable
+  MCP scenarios with screenshots.
+
+Limits and refusals:
+  Session state is v1 and atomic; a plan allows max_parallel claims; checks
+  run under a 25s budget. Invalid
+  ids, kinds, cycles, cross-epic deps, stale attestations, unresolved ADRs,
+  conflicts, red evidence and frozen edits raise ValueError."""
+
+[tools.list_items]
+entry = "todo:list_items"
+description = "List session todolist items with readiness, counts and active id."
+
+[tools.show_item]
+entry = "todo:show_item"
+description = "Show one session todo item with checks, results and readiness."
+
+[tools.add_item]
+entry = "todo:add_item"
+description = "Add a session todo item with kind, description, skills, deps and checks."
+
+[tools.update_item]
+entry = "todo:update_item"
+description = "Update an unstarted session item; checks, kind and deps freeze at start."
+
+[tools.start_item]
+entry = "todo:start_item"
+description = "Start one ready session item; refuses blocked deps or another active item."
+
+[tools.block_item]
+entry = "todo:block_item"
+description = "Block an open or active session item with a reason."
+
+[tools.unblock_item]
+entry = "todo:unblock_item"
+description = "Return a blocked session item to open, preserving checks and results."
+
+[tools.complete_item]
+entry = "todo:complete_item"
+description = "Run session item checks and complete only when all pass."
+
+[tools.cancel_item]
+entry = "todo:cancel_item"
+description = "Cancel a session item, keeping the record and evidence."
+
+[tools.plan_get]
+entry = "plan:plan_get"
+description = "Return plan header, ADR/task summaries and content hash."
+
+[tools.plan_set_meta]
+entry = "plan:plan_set_meta"
+description = "Set plan goal, success criteria, git policy, parallelism and constraints."
+
+[tools.plan_render]
+entry = "plan:plan_render"
+description = "Render the plan, ADR log, tasks and validation findings for review."
+
+[tools.adr_add]
+entry = "plan:adr_add"
+description = "Add a draft one-decision MADR-style ADR with drivers, options, consequences and cited sources."
+
+[tools.adr_update]
+entry = "plan:adr_update"
+description = "Edit a draft ADR; content changes invalidate attestation and decision."
+
+[tools.adr_show]
+entry = "plan:adr_show"
+description = "Show one ADR with current hash, attestation and decision."
+
+[tools.adr_query]
+entry = "plan:adr_query"
+description = "Search ADRs including rejected and superseded; filter by paths or status."
+
+[tools.adr_record_attestation]
+entry = "plan:adr_record_attestation"
+description = "Record fresh-context rubric findings and ranking bound to ADR hash."
+
+[tools.adr_record_user_decision]
+entry = "plan:adr_record_user_decision"
+description = "Record the owner's chosen option and answer reference for an attested ADR."
+
+[tools.add_task]
+entry = "plan:add_task"
+description = "Add a draft task or epic with kind, evidence, structured environment/scenarios, deps and ADR references."
+
+[tools.update_task]
+entry = "plan:update_task"
+description = "Edit an unclaimed draft task before the plan is accepted, including structured environment/scenarios."
+
+[tools.list_tasks]
+entry = "plan:list_tasks"
+description = "List plan tasks with derived readiness and filters."
+
+[tools.show_task]
+entry = "plan:show_task"
+description = "Show one plan task with evidence definitions, records and readiness."
+
+[tools.block_task]
+entry = "plan:block_task"
+description = "Block a plan task with a structured code, reason and details."
+
+[tools.unblock_task]
+entry = "plan:unblock_task"
+description = "Return a blocked plan task to open, preserving evidence history."
+
+[tools.cancel_task]
+entry = "plan:cancel_task"
+description = "Cancel a draft plan task, releasing any claim."
+
+[tools.validate_plan]
+entry = "plan:validate_plan"
+description = "Validate plan meta, ADRs, tasks, verification MCP/offscreen contracts, graph, evidence and traceability."
+
+[tools.schedule_plan]
+entry = "plan:schedule_plan"
+description = "Report ready leaves, blockers, conflicts and the safe launch wave."
+
+[tools.claim_task]
+entry = "plan:claim_task"
+description = "Lease a ready leaf task for parallel work with worktree and branch."
+
+[tools.record_evidence]
+entry = "plan:record_evidence"
+description = "Append an evidence result for a task attempt, sha and evidence id."
+
+[tools.complete_task]
+entry = "plan:complete_task"
+description = "Complete a task only with passing evidence at the integrated sha."
+
+[tools.reopen_task]
+entry = "plan:reopen_task"
+description = "Reopen a done or blocked task after post-rebase failure or findings."
+
+[tools.raise_replan]
+entry = "plan:raise_replan"
+description = "Record a structured plan defect from Build and block the task."
+
+[tools.record_user_review]
+entry = "plan:record_user_review"
+description = "Record the user's accepted or rejected verdict for a user-review task."
+
+[tools.accept_plan]
+entry = "plan:accept_plan"
+description = "Host/user action: validate and freeze the plan at its revision hash."
+
+[tools.open_revision]
+entry = "plan:open_revision"
+description = "Host/user action: open a new draft revision from an accepted plan."
+
+[permissions]
+filesystem = [
+  "read:.automata/sessions",
+  "write:.automata/sessions",
+  "read:.automata/plans",
+  "write:.automata/plans",
+]
+network = false
+subprocess = true
