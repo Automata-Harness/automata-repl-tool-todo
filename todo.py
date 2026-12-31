@@ -1,7 +1,7 @@
 """Session-scoped todolist REPL-Tool.
 
-The model drives it as ``automata.todo.*```. State is one versioned JSON file in
-``$AUTOMATA_SESSION_DIR/todo.json``, written atomically by this package only.
+The model drives it as ``replen.todo.*```. State is one versioned JSON file in
+``$REPLEN_SESSION_DIR/todo.json``, written atomically by this package only.
 
 The rules that make the list trustworthy:
 
@@ -41,10 +41,10 @@ _UNSET = object()
 
 
 def _state_path() -> Path:
-    raw = os.environ.get("AUTOMATA_SESSION_DIR", "")
+    raw = os.environ.get("REPLEN_SESSION_DIR", "")
     if not raw.strip():
         raise ValueError(
-            "AUTOMATA_SESSION_DIR is not set; the session todolist needs a session directory"
+            "REPLEN_SESSION_DIR is not set; the session todolist needs a session directory"
         )
     return Path(raw) / "todo.json"
 

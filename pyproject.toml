@@ -1,5 +1,5 @@
 [project]
-name = "automata-repl-tool-todo"
+name = "replen-tool-todo"
 version = "0.2.0"
 license = "MIT OR Apache-2.0"
 requires-python = ">=3.14"

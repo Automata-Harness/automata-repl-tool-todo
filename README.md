@@ -1,6 +1,6 @@
-# automata-repl-tool-todo
+# replen-tool-todo
 
-Python REPL-Tool providing the `automata.todo` namespace for a session-scoped evidence-gated todolist plus workspace plans, one-decision ADRs and parallel task execution.
+Python REPL-Tool providing the `replen.todo` namespace for a session-scoped evidence-gated todolist plus workspace plans, one-decision ADRs and parallel task execution.
 
 ## Status
 
@@ -22,41 +22,41 @@ bash scripts/ci/gates.sh
 
 ## Package layout
 
-| File                   | Contents                                                                                            |
-| ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `tool.toml`            | Manifest for package `todo`, namespace `automata.todo`, tool declarations, prompt and permissions   |
-| `todo.py`              | Session todolist in `$AUTOMATA_SESSION_DIR/todo.json`: readiness, dependencies, checks and evidence |
-| `plan.py`              | Workspace plans, ADRs, tasks, evidence records and replan flow in `.automata/plans/<name>.json`     |
-| `tests/`               | Manifest contract tests, plan/ADR/task behavior tests and session pointer tests                     |
-| `requirements-dev.txt` | Pinned `ruff` and `ty` versions used by the gate                                                    |
+| File                   | Contents                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `tool.toml`            | Manifest for package `todo`, namespace `replen.todo`, tool declarations, prompt and permissions   |
+| `todo.py`              | Session todolist in `$REPLEN_SESSION_DIR/todo.json`: readiness, dependencies, checks and evidence |
+| `plan.py`              | Workspace plans, ADRs, tasks, evidence records and replan flow in `.replen/plans/<name>.json`     |
+| `tests/`               | Manifest contract tests, plan/ADR/task behavior tests and session pointer tests                   |
+| `requirements-dev.txt` | Pinned `ruff` and `ty` versions used by the gate                                                  |
 
-Plan tools also write a session pointer at `$AUTOMATA_SESSION_DIR/plan.json` so the Todolist panel can show the session's plan. Permissions are read/write for `.automata/sessions` and `.automata/plans`, `network = false` and `subprocess = true` for session item checks.
+Plan tools also write a session pointer at `$REPLEN_SESSION_DIR/plan.json` so the Todolist panel can show the session's plan. Permissions are read/write for `.replen/sessions` and `.replen/plans`, `network = false` and `subprocess = true` for session item checks.
 
 ## Quickstart
 
 Install the package into a workspace tool layer and validate it:
 
 ```sh
-mkdir -p .automata/tools/todo
-cp tool.toml todo.py plan.py .automata/tools/todo/
-automata extensions tools validate --root .
+mkdir -p .replen/tools/todo
+cp tool.toml todo.py plan.py .replen/tools/todo/
+replen extensions tools validate --root .
 ```
 
 In a Python terminal, drive the session list or a workspace plan:
 
 ```python
-automata.todo.add_item(
+replen.todo.add_item(
     title="Inspect parser",
-    checks=[{"kind": "command", "command": "cargo test -p automata-core"}],
+    checks=[{"kind": "command", "command": "cargo test -p replen-core"}],
 )
-automata.todo.list_items()
-automata.todo.plan_set_meta(goal="Ship the change", success_criteria=["tests pass"])
+replen.todo.list_items()
+replen.todo.plan_set_meta(goal="Ship the change", success_criteria=["tests pass"])
 ```
 
 ## Documentation
 
 - Manifest and tool contracts: [tool.toml](tool.toml), [todo.py](todo.py), [plan.py](plan.py)
-- Umbrella docs: [extensions](../automata/docs/extensions.md), [repl terminals](../automata/docs/repl-terminals.md), [install](../automata/docs/install.md), [configuration](../automata/docs/configuration.md)
+- Umbrella docs: [extensions](../replen/docs/extensions.md), [repl terminals](../replen/docs/repl-terminals.md), [install](../replen/docs/install.md), [configuration](../replen/docs/configuration.md)
 
 ## Contributing
 

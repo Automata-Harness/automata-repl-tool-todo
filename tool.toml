@@ -3,9 +3,9 @@ name = "todo"
 namespace = "todo"
 version = "0.3.0"
 description = "Evidence-gated todolist: session items plus workspace plans, ADRs and parallel tasks."
-gitignore = [".automata/sessions"]
-prompt = """### automata.todo
-Namespace: automata.todo
+gitignore = [".replen/sessions"]
+prompt = """### replen.todo
+Namespace: replen.todo
 Available tools:
 - session: list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item
 - plan/ADR: plan_get, plan_set_meta, plan_render, adr_add, adr_update, adr_show, adr_query, adr_record_attestation, adr_record_user_decision, validate_plan, accept_plan, open_revision
@@ -13,9 +13,9 @@ Available tools:
 - build: claim_task, record_evidence, complete_task, reopen_task, raise_replan, record_user_review
 
 Purpose:
-  Session todolist at $AUTOMATA_SESSION_DIR/todo.json, plus a workspace plan in
-  .automata/plans with one-decision ADRs, epics, small S tasks and evidence.
-  The plan tools also write $AUTOMATA_SESSION_DIR/plan.json for the panel.
+  Session todolist at $REPLEN_SESSION_DIR/todo.json, plus a workspace plan in
+  .replen/plans with one-decision ADRs, epics, small S tasks and evidence.
+  The plan tools also write $REPLEN_SESSION_DIR/plan.json for the panel.
 
 When to use:
   Plan mode sets meta and git policy, drafts
@@ -215,10 +215,10 @@ description = "Host/user action: open a new draft revision from an accepted plan
 
 [permissions]
 filesystem = [
-  "read:.automata/sessions",
-  "write:.automata/sessions",
-  "read:.automata/plans",
-  "write:.automata/plans",
+  "read:.replen/sessions",
+  "write:.replen/sessions",
+  "read:.replen/plans",
+  "write:.replen/plans",
 ]
 network = false
 subprocess = true
