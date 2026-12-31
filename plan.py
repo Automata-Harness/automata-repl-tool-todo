@@ -19,7 +19,10 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 PLAN_KINDS = (
     "implementation",
@@ -69,6 +72,7 @@ _UNSET = object()
 
 
 def workspace_root() -> Path:
+    """Return the workspace root directory."""
     return Path.cwd().resolve()
 
 
@@ -82,6 +86,7 @@ def _plan_name(name: object) -> str:
 
 
 def plan_path(name: str) -> Path:
+    """Return the JSON state path for one plan name."""
     return workspace_root() / ".replen" / "plans" / f"{_plan_name(name)}.json"
 
 
@@ -112,11 +117,11 @@ def _default_plan(name: str) -> dict[str, Any]:
 
 
 @contextlib.contextmanager
-def _plan_lock(name: str):
+def _plan_lock(name: str) -> Generator[None]:
     path = plan_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = path.with_suffix(".lock")
-    with open(lock_path, "a+", encoding="utf-8") as handle:
+    with lock_path.open("a+", encoding="utf-8") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:
             yield
@@ -162,7 +167,7 @@ def _save(name: str, data: dict[str, Any]) -> None:
     temporary.write_text(
         json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    os.replace(temporary, path)
+    temporary.replace(path)
     _write_session_pointer(name, path)
 
 
@@ -195,7 +200,7 @@ def _write_session_pointer(name: str, plan_file: Path) -> None:
         temporary.write_text(
             json.dumps(pointer, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
-        os.replace(temporary, target)
+        temporary.replace(target)
     except OSError as error:
         raise ValueError(
             f"the plan was written to {plan_file}, but the session link at "
@@ -276,6 +281,7 @@ def _adr_hash(adr: dict[str, Any]) -> str:
 
 
 def plan_hash(plan: dict[str, Any]) -> str:
+    """Return the deterministic content hash of one plan state."""
     payload = {
         "plan": plan.get("plan", "default"),
         "revision": int(plan.get("revision", 1)),
@@ -370,7 +376,7 @@ def plan_set_meta(
     non_goals: list[str] | None = None,
     git: dict[str, Any] | None = None,
     max_parallel: int = 4,
-    environment_policy: str = "",
+    environment_policy: object = "",
     plan: str = "default",
 ) -> dict[str, Any]:
     """Set the plan goal, success checks, constraints, git policy and parallelism."""
@@ -475,17 +481,16 @@ def _normalize_assumptions(value: object) -> list[dict[str, Any]]:
         raise ValueError("assumptions must be a list")
     out: list[dict[str, Any]] = []
     for index, raw in enumerate(value, start=1):
-        if isinstance(raw, str):
-            raw = {"statement": raw}
-        if not isinstance(raw, dict):
+        item = {"statement": raw} if isinstance(raw, str) else raw
+        if not isinstance(item, dict):
             raise ValueError(f"assumption {index} must be a string or object")
-        statement = _text(raw.get("statement"), f"assumption {index}.statement")
+        statement = _text(item.get("statement"), f"assumption {index}.statement")
         entry: dict[str, Any] = {"statement": statement}
-        if raw.get("verification") is not None:
+        if item.get("verification") is not None:
             entry["verification"] = _text(
-                raw.get("verification"), f"assumption {index}.verification"
+                item.get("verification"), f"assumption {index}.verification"
             )
-        if raw.get("accepted_risk") is True:
+        if item.get("accepted_risk") is True:
             entry["accepted_risk"] = True
         out.append(entry)
     return out
@@ -498,20 +503,19 @@ def _normalize_affects(value: object) -> list[dict[str, Any]]:
         raise ValueError("affects must be a list of typed matchers")
     out: list[dict[str, Any]] = []
     for index, raw in enumerate(value, start=1):
-        if isinstance(raw, str):
-            raw = {"type": "path", "pattern": raw}
-        if not isinstance(raw, dict):
+        item = {"type": "path", "pattern": raw} if isinstance(raw, str) else raw
+        if not isinstance(item, dict):
             raise ValueError(f"affects {index} must be a string or object")
-        kind = raw.get("type")
-        pattern = raw.get("pattern")
+        kind = item.get("type")
+        pattern = item.get("pattern")
         if kind not in AFFECT_TYPES:
             raise ValueError(
                 f"affects {index}: type must be one of {', '.join(AFFECT_TYPES)}"
             )
         pattern_text = _text(pattern, f"affects {index}.pattern")
         entry: dict[str, Any] = {"type": kind, "pattern": pattern_text}
-        if raw.get("note") is not None:
-            entry["note"] = str(raw["note"])
+        if item.get("note") is not None:
+            entry["note"] = str(item["note"])
         out.append(entry)
     return out
 
@@ -523,12 +527,11 @@ def _normalize_sources(value: object) -> list[dict[str, Any]]:
         raise ValueError("sources must be a list")
     out: list[dict[str, Any]] = []
     for index, raw in enumerate(value, start=1):
-        if isinstance(raw, str):
-            raw = {"identifier": raw}
-        if not isinstance(raw, dict):
+        item = {"identifier": raw} if isinstance(raw, str) else raw
+        if not isinstance(item, dict):
             raise ValueError(f"source {index} must be a string or object")
-        identifier = _text(raw.get("identifier"), f"source {index}.identifier")
-        accessed = raw.get("accessed_at")
+        identifier = _text(item.get("identifier"), f"source {index}.identifier")
+        accessed = item.get("accessed_at")
         entry: dict[str, Any] = {"identifier": identifier}
         if accessed is not None:
             entry["accessed_at"] = _text(accessed, f"source {index}.accessed_at")
@@ -538,7 +541,7 @@ def _normalize_sources(value: object) -> list[dict[str, Any]]:
 
 def _normalize_links(value: object) -> dict[str, list[str]]:
     keys = ("supersedes", "superseded_by", "amends", "relates_to", "conflicts_with")
-    out = {key: [] for key in keys}
+    out: dict[str, list[str]] = {key: [] for key in keys}
     if value is None:
         return out
     if not isinstance(value, dict):
@@ -596,8 +599,8 @@ def adr_add(
     blast_radius: str = "component",
     sources: list[dict[str, Any]] | None = None,
     links: dict[str, Any] | None = None,
-    scope: str = "component",
-    domain: str = "",
+    scope: object = "component",
+    domain: object = "",
     plan: str = "default",
 ) -> dict[str, Any]:
     """Add a draft one-decision ADR and return it with a stable id and hash."""
@@ -777,7 +780,7 @@ def _affects_path(adr: dict[str, Any], paths: list[str]) -> bool:
 
 
 def adr_query(
-    query: str = "",
+    query: object = "",
     paths: list[str] | None = None,
     statuses: list[str] | None = None,
     plan: str = "default",
@@ -785,7 +788,9 @@ def adr_query(
     """Search ADRs; include rejected and superseded records as decision memory."""
     name = _plan_name(plan)
     state = _load(name)
-    allowed = set(_str_list(statuses, "statuses")) if statuses else set(ADR_STATUSES)
+    allowed = (
+        set(_str_list(statuses, "statuses")) if bool(statuses) else set(ADR_STATUSES)
+    )
     path_list = _str_list(paths, "paths")
     needle = query.strip().lower() if isinstance(query, str) else ""
     found: list[dict[str, Any]] = []
@@ -864,7 +869,7 @@ def adr_record_user_decision(
     chosen_option: str,
     decided_by: str,
     answer_ref: str,
-    rationale: str = "",
+    rationale: object = "",
     plan: str = "default",
 ) -> dict[str, Any]:
     """Record the owner's decision for an attested ADR; the owner selects."""
@@ -1122,14 +1127,17 @@ def _normalize_scenarios(value: object) -> list[dict[str, Any]]:
             if not isinstance(steps, list):
                 raise ValueError(f"scenario {index}.steps must be a list")
             normalized_steps: list[dict[str, Any]] = []
-            for step_index, step in enumerate(steps, start=1):
-                if isinstance(step, str):
-                    step = {"tool": _text(step, f"scenario {index}.step {step_index}")}
-                if not isinstance(step, dict):
+            for step_index, raw_step in enumerate(steps, start=1):
+                item = (
+                    {"tool": _text(raw_step, f"scenario {index}.step {step_index}")}
+                    if isinstance(raw_step, str)
+                    else raw_step
+                )
+                if not isinstance(item, dict):
                     raise ValueError(
                         f"scenario {index}.step {step_index} must be a string or object"
                     )
-                unknown_step = set(step) - set(STEP_KEYS)
+                unknown_step = set(item) - set(STEP_KEYS)
                 if unknown_step:
                     raise ValueError(
                         f"scenario {index}.step {step_index} has unknown keys: "
@@ -1137,23 +1145,23 @@ def _normalize_scenarios(value: object) -> list[dict[str, Any]]:
                     )
                 entry: dict[str, Any] = {
                     "tool": _text(
-                        step.get("tool"), f"scenario {index}.step {step_index}.tool"
+                        item.get("tool"), f"scenario {index}.step {step_index}.tool"
                     )
                 }
-                if step.get("args") is not None:
-                    if not isinstance(step["args"], dict):
+                if item.get("args") is not None:
+                    if not isinstance(item["args"], dict):
                         raise ValueError(
                             f"scenario {index}.step {step_index}.args must be an object"
                         )
-                    entry["args"] = copy.deepcopy(step["args"])
-                if step.get("expect") is not None:
+                    entry["args"] = copy.deepcopy(item["args"])
+                if item.get("expect") is not None:
                     entry["expect"] = _text(
-                        step.get("expect"),
+                        item.get("expect"),
                         f"scenario {index}.step {step_index}.expect",
                     )
-                if step.get("screenshot") is not None:
+                if item.get("screenshot") is not None:
                     entry["screenshot"] = _text(
-                        step.get("screenshot"),
+                        item.get("screenshot"),
                         f"scenario {index}.step {step_index}.screenshot",
                     )
                 normalized_steps.append(entry)
@@ -1316,9 +1324,9 @@ def _new_task(
     *,
     title: str,
     kind: str,
-    description: str,
+    description: object,
     scope: object,
-    deliverable: str,
+    deliverable: object,
     evidence: list[dict[str, Any]],
     adr_refs: object,
     parent: object,
@@ -1830,7 +1838,7 @@ def _validate_cycle(state: dict[str, Any], diag: _Diagnostics) -> None:
         if node in done:
             return
         if node in visiting:
-            cycle = " -> ".join(trail + [node])
+            cycle = " -> ".join([*trail, node])
             diag.error(
                 "task-dependency-cycle",
                 f"items.{node}.depends_on",
@@ -1841,7 +1849,7 @@ def _validate_cycle(state: dict[str, Any], diag: _Diagnostics) -> None:
         current = items.get(node)
         if isinstance(current, dict):
             for dep in current.get("depends_on", []) or []:
-                visit(str(dep), trail + [node])
+                visit(str(dep), [*trail, node])
         visiting.discard(node)
         done.add(node)
 
@@ -2348,7 +2356,7 @@ def validate_plan(plan: str = "default") -> dict[str, Any]:
     name = _plan_name(plan)
     state = _load(name)
     diag = _collect_diagnostics(state)
-    counts = {status: 0 for status in TASK_STATUSES}
+    counts = dict.fromkeys(TASK_STATUSES, 0)
     for item in state.get("items", {}).values():
         if isinstance(item, dict):
             status = str(item.get("status", "open"))
@@ -2442,7 +2450,7 @@ def list_tasks(
         if parent is not None and item.get("parent") != parent:
             continue
         items.append(_public_item(state, task_id, item))
-    counts = {item_status: 0 for item_status in TASK_STATUSES}
+    counts = dict.fromkeys(TASK_STATUSES, 0)
     for item in state.get("items", {}).values():
         if isinstance(item, dict):
             value = str(item.get("status", "open"))
@@ -2486,7 +2494,7 @@ def block_task(
         item["status"] = "blocked"
         item["blocked_reason"] = reason_text
         item["blocked_code"] = code_text
-        item["blocked_details"] = copy.deepcopy(details) if details else {}
+        item["blocked_details"] = copy.deepcopy(details) if details is not None else {}
         item["current_claim"] = None
         _save(name, state)
         return _public_item(state, task_id, item)
@@ -2560,8 +2568,10 @@ def schedule_plan(plan: str = "default") -> dict[str, Any]:
     ready_items = [(tid, state["items"][tid]) for tid in ready_ids]
     for index, (left_id, left) in enumerate(ready_items):
         for right_id, right in ready_items[index + 1 :]:
-            for reason in _task_conflicts(left_id, left, right_id, right):
-                conflicts.append({"a": left_id, "b": right_id, "reason": reason})
+            conflicts.extend(
+                {"a": left_id, "b": right_id, "reason": reason}
+                for reason in _task_conflicts(left_id, left, right_id, right)
+            )
     launch: list[str] = []
     slots = max(0, max_parallel - len(active))
     for task_id in ready_ids:
@@ -2676,7 +2686,7 @@ def record_evidence(
     check_id: str,
     status: str,
     exit_code: int | None = None,
-    output: str = "",
+    output: object = "",
     artifacts: list[str] | None = None,
     actor: str = "build",
     plan: str = "default",
@@ -3033,8 +3043,7 @@ def plan_render(plan: str = "default") -> dict[str, Any]:
     lines.append(str(meta.get("goal", "")))
     lines.append("")
     lines.append("## Success criteria")
-    for item in meta.get("success_criteria", []) or []:
-        lines.append(f"- {item}")
+    lines.extend(f"- {item}" for item in meta.get("success_criteria", []) or [])
     lines.append("")
     lines.append("## Git policy")
     git = meta.get("git", {}) if isinstance(meta.get("git"), dict) else {}
@@ -3055,11 +3064,15 @@ def plan_render(plan: str = "default") -> dict[str, Any]:
             f"- {adr_id} [{adr.get('status')}] {adr.get('title')} "
             f"(hash {_adr_hash(adr)[:12]}, chosen: {chosen or 'none'})"
         )
-        for option in adr.get("options", []) or []:
-            if isinstance(option, dict):
-                lines.append(f"  - option: {option.get('name')}")
-        for consequence in (adr.get("consequences") or {}).get("bad", []) or []:
-            lines.append(f"  - negative: {consequence}")
+        lines.extend(
+            f"  - option: {option.get('name')}"
+            for option in adr.get("options", []) or []
+            if isinstance(option, dict)
+        )
+        lines.extend(
+            f"  - negative: {consequence}"
+            for consequence in (adr.get("consequences") or {}).get("bad", []) or []
+        )
     lines.append("")
     lines.append("## Tasks")
     for task_id, item in sorted(
@@ -3082,29 +3095,31 @@ def plan_render(plan: str = "default") -> dict[str, Any]:
             lines.append(f"  - depends_on: {', '.join(item.get('depends_on', []))}")
         if item.get("adr_refs"):
             lines.append(f"  - adrs: {', '.join(item.get('adr_refs', []))}")
-        for evidence in item.get("evidence", []) or []:
-            if isinstance(evidence, dict):
-                lines.append(
-                    f"  - evidence {evidence.get('id')} ({evidence.get('kind')}): "
-                    f"{evidence.get('statement')}"
-                )
-        for record in item.get("evidence_records", []) or []:
-            if isinstance(record, dict):
-                lines.append(
-                    f"  - result {record.get('check_id')} @ {record.get('sha')} "
-                    f"attempt {record.get('attempt')}: {record.get('status')}"
-                )
+        lines.extend(
+            f"  - evidence {evidence.get('id')} ({evidence.get('kind')}): "
+            f"{evidence.get('statement')}"
+            for evidence in item.get("evidence", []) or []
+            if isinstance(evidence, dict)
+        )
+        lines.extend(
+            f"  - result {record.get('check_id')} @ {record.get('sha')} "
+            f"attempt {record.get('attempt')}: {record.get('status')}"
+            for record in item.get("evidence_records", []) or []
+            if isinstance(record, dict)
+        )
     lines.append("")
     lines.append("## Validation")
     if diag.errors:
-        for error in diag.errors:
-            lines.append(f"- ERROR {error['code']} {error['path']}: {error['message']}")
+        lines.extend(
+            f"- ERROR {error['code']} {error['path']}: {error['message']}"
+            for error in diag.errors
+        )
     else:
         lines.append("- ok")
-    for warning in diag.warnings:
-        lines.append(
-            f"- WARN {warning['code']} {warning['path']}: {warning['message']}"
-        )
+    lines.extend(
+        f"- WARN {warning['code']} {warning['path']}: {warning['message']}"
+        for warning in diag.warnings
+    )
     return {
         "plan": name,
         "markdown": "\n".join(lines) + "\n",

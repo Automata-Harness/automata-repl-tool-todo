@@ -9,6 +9,8 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from typing import Any, override
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -21,18 +23,20 @@ RUBRIC = {f"D{index}": 3 for index in range(1, 9)}
 
 
 class PlanTestCase(unittest.TestCase):
+    @override
     def setUp(self) -> None:
-        self._cwd = os.getcwd()
+        self._cwd = str(Path.cwd())
         self._tmp = tempfile.TemporaryDirectory(prefix="todo-plan-")
         os.chdir(self._tmp.name)
         self.plan = "demo"
 
+    @override
     def tearDown(self) -> None:
         os.chdir(self._cwd)
         self._tmp.cleanup()
 
-    def meta(self, **overrides: object) -> dict:
-        args: dict = {
+    def meta(self, **overrides: object) -> dict[str, Any]:
+        args: dict[str, Any] = {
             "goal": "Ship the ADR workflow",
             "success_criteria": ["validate_plan returns ok"],
             "constraints": ["no network"],
@@ -50,7 +54,7 @@ class PlanTestCase(unittest.TestCase):
         args.update(overrides)
         return plan.plan_set_meta(**args)
 
-    def adr(self, title: str = "Record decisions as ADRs") -> dict:
+    def adr(self, title: str = "Record decisions as ADRs") -> dict[str, Any]:
         adr = plan.adr_add(
             title=title,
             context="Decisions need durable rationale across sessions.",
@@ -97,7 +101,7 @@ class PlanTestCase(unittest.TestCase):
         self.assertTrue(adr["id"].startswith("ADR-"))
         return adr
 
-    def attested_adr(self, title: str = "Record decisions as ADRs") -> dict:
+    def attested_adr(self, title: str = "Record decisions as ADRs") -> dict[str, Any]:
         adr = self.adr(title)
         plan.adr_record_attestation(
             adr["id"],
@@ -121,7 +125,7 @@ class PlanTestCase(unittest.TestCase):
         *,
         depends_on: list[str] | None = None,
         plan_name: str | None = None,
-    ) -> tuple[dict, dict, dict]:
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
         name = plan_name or self.plan
         epic = plan.add_task(
             title=f"Epic {slug}",
@@ -175,7 +179,9 @@ class PlanTestCase(unittest.TestCase):
         )
         return epic, left, right
 
-    def ready_plan(self, max_parallel: int = 2) -> tuple[str, dict, dict, dict]:
+    def ready_plan(
+        self, max_parallel: int = 2
+    ) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]:
         self.meta(max_parallel=max_parallel)
         adr = self.attested_adr()
         epic, left, right = self.add_epic(adr["id"], "core")
@@ -554,8 +560,8 @@ class PlanValidationTests(PlanTestCase):
     def test_epic_rules_and_dependencies(self) -> None:
         self.meta()
         adr = self.attested_adr()
-        epic_a, left_a, right_a = self.add_epic(adr["id"], "alpha")
-        epic_b, left_b, right_b = self.add_epic(
+        epic_a, left_a, _right_a = self.add_epic(adr["id"], "alpha")
+        epic_b, _left_b, _right_b = self.add_epic(
             adr["id"], "beta", depends_on=[epic_a["id"]]
         )
         self.assertEqual(epic_b["depends_on"], [epic_a["id"]])
@@ -615,7 +621,7 @@ class PlanValidationTests(PlanTestCase):
         self.meta()
         adr = self.attested_adr()
         epic_a, left_a, right_a = self.add_epic(adr["id"], "alpha")
-        epic_b, left_b, right_b = self.add_epic(
+        _epic_b, left_b, _right_b = self.add_epic(
             adr["id"], "beta", depends_on=[epic_a["id"]]
         )
         result = plan.validate_plan(self.plan)
@@ -712,7 +718,7 @@ class ScheduleAndParallelTests(PlanTestCase):
             plan.claim_task(epic["id"], "wt-epic", "replan/epic", plan=self.plan)
 
     def test_exclusive_and_resource_conflicts_and_max_parallel_cap(self) -> None:
-        adr_id, _epic, left, right = self.ready_plan(max_parallel=1)
+        _adr_id, _epic, left, right = self.ready_plan(max_parallel=1)
         only = plan.schedule_plan(self.plan)
         self.assertEqual(len(only["launch"]), 1)
         plan.claim_task(left["id"], "wt-left", "replan/left", plan=self.plan)
@@ -772,7 +778,7 @@ class ExecutionEvidenceTests(PlanTestCase):
             plan.complete_task(left["id"], "integrated-sha", plan=self.plan)
 
     def test_rebase_reopen_and_replan_flow(self) -> None:
-        adr_id, epic, left, right = self.ready_plan(max_parallel=2)
+        _adr_id, _epic, left, _right = self.ready_plan(max_parallel=2)
         plan.claim_task(left["id"], "wt-left", "replan/left", plan=self.plan)
         plan.record_evidence(
             left["id"], 1, "old-sha", "e1", "passed", exit_code=0, plan=self.plan
@@ -886,7 +892,7 @@ class AcceptanceRevisionTests(PlanTestCase):
             plan.update_task(task["id"], title="Changed", plan=self.plan)
 
     def test_open_revision_then_reaccept(self) -> None:
-        adr_id, epic, left, right = self.ready_plan(max_parallel=2)
+        adr_id, _epic, _left, _right = self.ready_plan(max_parallel=2)
         info = plan.plan_get(self.plan)
         with self.assertRaisesRegex(ValueError, "base_hash"):
             plan.open_revision(self.plan, "wrong")
@@ -957,12 +963,14 @@ class AcceptanceRevisionTests(PlanTestCase):
 
 
 class SessionCompatibilityTests(unittest.TestCase):
+    @override
     def setUp(self) -> None:
-        self._cwd = os.getcwd()
+        self._cwd = str(Path.cwd())
         self._tmp = tempfile.TemporaryDirectory(prefix="todo-session-")
         self._old = os.environ.get("REPLEN_SESSION_DIR")
         os.environ["REPLEN_SESSION_DIR"] = self._tmp.name
 
+    @override
     def tearDown(self) -> None:
         if self._old is None:
             os.environ.pop("REPLEN_SESSION_DIR", None)
@@ -998,12 +1006,14 @@ class SessionCompatibilityTests(unittest.TestCase):
 class SessionPlanPointerTests(PlanTestCase):
     """The session pointer is how the todolist panel finds this session's plan."""
 
+    @override
     def setUp(self) -> None:
         super().setUp()
         self._old_session = os.environ.get("REPLEN_SESSION_DIR")
         self._session = tempfile.TemporaryDirectory(prefix="todo-plan-session-")
         os.environ["REPLEN_SESSION_DIR"] = self._session.name
 
+    @override
     def tearDown(self) -> None:
         if self._old_session is None:
             os.environ.pop("REPLEN_SESSION_DIR", None)
@@ -1012,7 +1022,7 @@ class SessionPlanPointerTests(PlanTestCase):
         self._session.cleanup()
         super().tearDown()
 
-    def pointer(self) -> dict:
+    def pointer(self) -> dict[str, Any]:
         path = pathlib.Path(self._session.name) / "plan.json"
         self.assertTrue(path.is_file(), f"missing session plan pointer {path}")
         return json.loads(path.read_text(encoding="utf-8"))

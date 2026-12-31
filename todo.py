@@ -86,7 +86,7 @@ def _save(state: dict[str, Any]) -> None:
     temporary.write_text(
         json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    os.replace(temporary, path)
+    temporary.replace(path)
 
 
 def _item(state: dict[str, Any], item_id: str) -> dict[str, Any]:
@@ -232,7 +232,7 @@ def _run_check(check: dict[str, Any], timeout: float) -> dict[str, Any]:
     timed_out = False
     raw_output = ""
     try:
-        with open(output_path, "wb") as sink:
+        with output_path.open("wb") as sink:
             process = subprocess.Popen(
                 command,
                 shell=True,
@@ -282,7 +282,7 @@ def _derived(state: dict[str, Any], item: dict[str, Any]) -> tuple[bool, list[st
             other = state["items"].get(str(dep))
             if not isinstance(other, dict) or other.get("status") != "done":
                 blocked_by.append(str(dep))
-    ready = item.get("status") == "open" and not blocked_by
+    ready = bool(item.get("status") == "open" and not blocked_by)
     return ready, blocked_by
 
 
@@ -299,7 +299,7 @@ def _public(
 
 
 def _counts(state: dict[str, Any]) -> dict[str, int]:
-    counts = {status: 0 for status in STATUSES}
+    counts = dict.fromkeys(STATUSES, 0)
     for item in state["items"].values():
         status = item.get("status", "open") if isinstance(item, dict) else "open"
         counts[str(status)] = counts.get(str(status), 0) + 1
@@ -332,6 +332,7 @@ def show_item(item_id: str) -> dict[str, Any]:
 
     Args:
         item_id: The item id, such as `t1`.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -357,6 +358,7 @@ def add_item(
         checks: Check objects the tool runs at completion; each carries
             `command`, optional `kind`, `description`, `expect_exit` and
             `timeout_s`.
+
     """
     state = _load()
     number = int(state.get("next_id", 1))
@@ -407,6 +409,7 @@ def update_item(
         skills: Replacement skill names.
         depends_on: Replacement dependency ids.
         checks: Replacement check objects.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -457,6 +460,7 @@ def start_item(item_id: str) -> dict[str, Any]:
 
     Args:
         item_id: The item id to start.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -487,6 +491,7 @@ def block_item(item_id: str, reason: str) -> dict[str, Any]:
     Args:
         item_id: The item id to block.
         reason: Why the item cannot proceed; must be non-empty.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -506,6 +511,7 @@ def unblock_item(item_id: str) -> dict[str, Any]:
 
     Args:
         item_id: The blocked item id to unblock.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -528,6 +534,7 @@ def complete_item(item_id: str, judgement: str = "") -> dict[str, Any]:
     Args:
         item_id: The active item id to complete.
         judgement: Why an unchecked item is complete; required only with no checks.
+
     """
     state = _load()
     item = _item(state, item_id)
@@ -562,7 +569,7 @@ def complete_item(item_id: str, judgement: str = "") -> dict[str, Any]:
                 result = _run_check(check, timeout)
             result["revision"] = revision
             results[check_id] = result
-            if not result["passed"]:
+            if not bool(result["passed"]):
                 failed.append(check_id)
         item["results"] = results
         if failed:
@@ -602,6 +609,7 @@ def cancel_item(item_id: str) -> dict[str, Any]:
 
     Args:
         item_id: The item id to cancel.
+
     """
     state = _load()
     item = _item(state, item_id)
