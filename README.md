@@ -45,7 +45,10 @@ automata extensions tools validate --root .
 In a Python terminal, drive the session list or a workspace plan:
 
 ```python
-automata.todo.add_item(title="Inspect parser", checks=[{"kind": "command", "command": "cargo test -p automata-core"}])
+automata.todo.add_item(
+    title="Inspect parser",
+    checks=[{"kind": "command", "command": "cargo test -p automata-core"}],
+)
 automata.todo.list_items()
 automata.todo.plan_set_meta(goal="Ship the change", success_criteria=["tests pass"])
 ```
