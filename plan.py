@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Workspace plan, ADR and parallel task state for the todo REPL-Tool.
 
-Plan state lives at `.automata/plans/<name>.json` under the workspace root.
+Plan state lives at `.replen/plans/<name>.json` under the workspace root.
 It carries the plan header, one-decision ADRs, tasks/epics, evidence records
 and replan requests. This module owns every plan-mode operation; todo.py
 exposes the typed tool functions.
@@ -82,13 +82,13 @@ def _plan_name(name: object) -> str:
 
 
 def plan_path(name: str) -> Path:
-    return workspace_root() / ".automata" / "plans" / f"{_plan_name(name)}.json"
+    return workspace_root() / ".replen" / "plans" / f"{_plan_name(name)}.json"
 
 
 def _default_plan(name: str) -> dict[str, Any]:
     return {
         "version": 1,
-        "kind": "automata.todo.plan",
+        "kind": "replen.todo.plan",
         "plan": name,
         "revision": 1,
         "status": "draft",
@@ -136,7 +136,7 @@ def _load(name: str) -> dict[str, Any]:
         data = json.loads(text)
     except json.JSONDecodeError as error:
         raise ValueError(f"{path} is not valid JSON: {error}") from error
-    if not isinstance(data, dict) or data.get("kind") != "automata.todo.plan":
+    if not isinstance(data, dict) or data.get("kind") != "replen.todo.plan":
         raise ValueError(f"{path} is not a plan state document")
     if data.get("version") != 1:
         raise ValueError(
@@ -174,7 +174,7 @@ def _write_session_pointer(name: str, plan_file: Path) -> None:
     a view, never a second copy of the plan. A session that has no plan tools
     writes no pointer.
     """
-    raw = os.environ.get("AUTOMATA_SESSION_DIR", "")
+    raw = os.environ.get("REPLEN_SESSION_DIR", "")
     if not raw.strip():
         return
     session = Path(raw)
@@ -184,7 +184,7 @@ def _write_session_pointer(name: str, plan_file: Path) -> None:
         relative = str(plan_file)
     pointer = {
         "version": 1,
-        "kind": "automata.todo.session-plan",
+        "kind": "replen.todo.session-plan",
         "plan": name,
         "path": relative,
     }

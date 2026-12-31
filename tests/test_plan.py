@@ -960,14 +960,14 @@ class SessionCompatibilityTests(unittest.TestCase):
     def setUp(self) -> None:
         self._cwd = os.getcwd()
         self._tmp = tempfile.TemporaryDirectory(prefix="todo-session-")
-        self._old = os.environ.get("AUTOMATA_SESSION_DIR")
-        os.environ["AUTOMATA_SESSION_DIR"] = self._tmp.name
+        self._old = os.environ.get("REPLEN_SESSION_DIR")
+        os.environ["REPLEN_SESSION_DIR"] = self._tmp.name
 
     def tearDown(self) -> None:
         if self._old is None:
-            os.environ.pop("AUTOMATA_SESSION_DIR", None)
+            os.environ.pop("REPLEN_SESSION_DIR", None)
         else:
-            os.environ["AUTOMATA_SESSION_DIR"] = self._old
+            os.environ["REPLEN_SESSION_DIR"] = self._old
         self._tmp.cleanup()
         os.chdir(self._cwd)
 
@@ -1000,15 +1000,15 @@ class SessionPlanPointerTests(PlanTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self._old_session = os.environ.get("AUTOMATA_SESSION_DIR")
+        self._old_session = os.environ.get("REPLEN_SESSION_DIR")
         self._session = tempfile.TemporaryDirectory(prefix="todo-plan-session-")
-        os.environ["AUTOMATA_SESSION_DIR"] = self._session.name
+        os.environ["REPLEN_SESSION_DIR"] = self._session.name
 
     def tearDown(self) -> None:
         if self._old_session is None:
-            os.environ.pop("AUTOMATA_SESSION_DIR", None)
+            os.environ.pop("REPLEN_SESSION_DIR", None)
         else:
-            os.environ["AUTOMATA_SESSION_DIR"] = self._old_session
+            os.environ["REPLEN_SESSION_DIR"] = self._old_session
         self._session.cleanup()
         super().tearDown()
 
@@ -1021,9 +1021,9 @@ class SessionPlanPointerTests(PlanTestCase):
         self.meta()
         pointer = self.pointer()
         self.assertEqual(pointer["version"], 1)
-        self.assertEqual(pointer["kind"], "automata.todo.session-plan")
+        self.assertEqual(pointer["kind"], "replen.todo.session-plan")
         self.assertEqual(pointer["plan"], self.plan)
-        self.assertEqual(pointer["path"], f".automata/plans/{self.plan}.json")
+        self.assertEqual(pointer["path"], f".replen/plans/{self.plan}.json")
         self.assertTrue(plan.plan_path(self.plan).is_file())
 
     def test_accept_and_open_revision_keep_the_link(self) -> None:
@@ -1035,7 +1035,7 @@ class SessionPlanPointerTests(PlanTestCase):
         self.assertEqual(self.pointer()["plan"], self.plan)
 
     def test_no_session_directory_writes_no_pointer(self) -> None:
-        os.environ.pop("AUTOMATA_SESSION_DIR", None)
+        os.environ.pop("REPLEN_SESSION_DIR", None)
         self.meta()
         self.assertFalse((pathlib.Path(self._session.name) / "plan.json").exists())
 
